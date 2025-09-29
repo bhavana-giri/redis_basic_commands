@@ -1,6 +1,6 @@
-# Redis Basic Commands Demo
+# Redis Rate Limiter Implementation
 
-This project demonstrates basic Redis operations using the `redis-py` library in Python.
+This project demonstrates two different approaches to implementing rate limiting using Redis data structures. The implementation shows how to use Redis Sorted Sets and Redis Streams to build efficient rate limiters.
 
 ## Prerequisites
 
@@ -25,66 +25,69 @@ This project demonstrates basic Redis operations using the `redis-py` library in
 
 ## Usage
 
-Run the demo script:
+Run the rate limiter demo:
 ```bash
 python redis_basic_commands.py
 ```
 
 ## What the Script Demonstrates
 
-The script covers these Redis operations:
+The script implements and compares two rate limiting algorithms:
 
-### 🔤 String Operations
-- `SET`, `GET` - Basic key-value storage
-- `MSET`, `MGET` - Multiple key operations
-- `INCR`, `DECR` - Numeric operations
-- `APPEND` - String concatenation
+### 🔢 Rate Limiter using Sorted Sets
+- Uses Redis `ZADD` to track request timestamps
+- `ZREMRANGEBYSCORE` to remove expired entries
+- `ZCARD` to count current requests in the time window
+- **Configuration**: 10 requests per 60-second window
 
-### 📝 List Operations
-- `LPUSH`, `RPUSH` - Add elements to list
-- `LPOP`, `RPOP` - Remove elements from list
-- `LRANGE` - Get range of elements
-- `LLEN`, `LINDEX` - List information
+**How it works:**
+1. Remove all entries older than the current time window
+2. Check the current count of requests
+3. If under the limit, add the new timestamp
+4. Return whether the request is allowed
 
-### 🔣 Set Operations
-- `SADD` - Add members to set
-- `SMEMBERS` - Get all members
-- `SISMEMBER` - Check membership
-- `SINTER`, `SUNION`, `SDIFF` - Set operations
+### 📊 Rate Limiter using Streams
+- Uses Redis `XADD` to track request timestamps
+- `XTRIM` with `MINID` to remove expired entries
+- `XLEN` to count current requests in the time window
+- **Configuration**: 10 requests per 60-second window
 
-### 🗂️ Hash Operations
-- `HSET`, `HGET` - Hash field operations
-- `HGETALL` - Get all hash fields
-- `HMGET` - Get multiple fields
-- `HKEYS`, `HVALS` - Get keys/values
+**How it works:**
+1. Trim stream entries older than the time window
+2. Check the current length of the stream
+3. If under the limit, add the new request entry
+4. Return whether the request is allowed
 
-### ⏰ Expiration & TTL
-- `SETEX` - Set with expiration
-- `EXPIRE` - Set expiration on existing key
-- `TTL` - Check time to live
-- `PERSIST` - Remove expiration
+## Test Data
 
-### 🔧 Key Management
-- `EXISTS` - Check if key exists
-- `KEYS` - Find keys by pattern
-- `TYPE` - Get key type
-- `RENAME` - Rename keys
-- `DEL` - Delete keys
+The script tests both implementations with the same sequence of timestamps:
+```
+[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 61, 75, 88, 100, 129, 185]
+```
 
-### 🚀 Advanced Operations
-- `SCAN` - Iterate through keys efficiently
-- `PIPELINE` - Batch operations
-- `INFO` - Server information
+This data is designed to test:
+- **Burst requests**: Multiple requests in quick succession (1-10)
+- **Window expiration**: Requests after the 60-second window (61, 75, etc.)
+- **Rate limit enforcement**: What happens when the limit is exceeded
 
 ## Output
 
 The script provides detailed output showing:
-- Each operation being performed
-- Results and values returned
-- Demonstrations of data types and their behaviors
-- Performance considerations and best practices
+- Incoming request timestamps
+- Current count of requests in the window
+- Whether each request is allowed or rate-limited
+- Comparison between the two approaches
+
+## Key Differences
+
+| Feature | Sorted Sets | Streams |
+|---------|-------------|---------|
+| **Memory Usage** | Lower (stores only timestamps) | Higher (stores full entries) |
+| **Cleanup** | Manual (`ZREMRANGEBYSCORE`) | Automatic (`XTRIM`) |
+| **Precision** | Exact timestamp matching | ID-based precision |
+| **Performance** | Faster for simple counting | Better for complex scenarios |
 
 ## Cleanup
 
-The script automatically cleans up all demonstration data at the end, so it won't leave test data in your Redis instance.
+The script automatically cleans up all test data using `DELETE` commands, so it won't leave test data in your Redis instance.
 
